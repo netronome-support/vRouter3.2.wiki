@@ -1,5 +1,3 @@
-# Convert Contrail 3.2 to Agilio accelerated
-
 The following instructions can be used to accelerate a vanilla vRouter 3.2 compute node. It is assumed that the contrail installation packages have already been supplied by Juniper Networks and are present on the compute nodes which are to be accelerated.
 
 ## Install SmartNIC Drivers
