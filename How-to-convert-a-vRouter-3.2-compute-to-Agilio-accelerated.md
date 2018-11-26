@@ -1,6 +1,6 @@
 The following instructions can be used to accelerate a vanilla vRouter 3.2 compute node. It is assumed that the contrail installation packages have already been supplied by Juniper Networks and are present on the compute nodes which are to be accelerated.
 
-## Install SmartNIC Drivers
+## Install SmartNIC drivers
 During the orchestration process, manually install Netronome's NFP SmartNIC host drivers and ensure the firmware flashed to the NFP is the correct version. First, ensure SR-IOV is supported and enabled in the kernel:
 ```
 $  vi /etc/default/grub
@@ -28,7 +28,9 @@ $ ip a | grep -i "nfp"
 >> nfp_p1:
 ```
 
-Next, flash the card with the appropriate board-support-package or BSP. The tools to perform this step would have been installed in the previous step(s)
+## Setup and configure the SmartNIC
+
+Flash the card with the appropriate board-support-package or BSP. The tools to perform this step would have been installed in the previous step(s)
 ```
 $ /opt/netronome/bin/nfp-flash -w /opt/netronome/flash/flash-nic.bin
 $ /opt/netronome/bin/nfp-one
@@ -44,6 +46,8 @@ $ nfp-media --set-aneg=phy1=S --set-fec=phy1=A
 $ reboot
 ```
 
+## Configure and test network connectivity
+
 At this stage a static IP can be applied to the network device interface to test connectivity to the cloud's underlay network.
 ```
 $ vi /etc/network/interfaces
@@ -58,6 +62,8 @@ Then configure the interface and test connectivity with a simple ping test
 $ ifup nfp_p0
 $ ping <underlay_ip2>
 ```
+
+## Build and patch vRouter
 
 Provision the node as per usual such than an unaccelerated vrouter agent is installed on the node and Netronome's SmartNIC is providing access to the underlay, then proceed with the conversion procedure.
 Convert Node
@@ -104,7 +110,7 @@ index 8c95d27..e958919 100755
  fi
 ```
 
- # Check that all required files are present.
+ ### Check that all required files are present.
 
 Update configs for contrail-vrouter-agent:
 ```
