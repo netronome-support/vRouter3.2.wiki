@@ -23,16 +23,16 @@ All netronome vRouter software packages are distributed in the following archive
 # ldconfig
 ```
 
-Once the drivers are loaded the NFP network device interfaces for each port should be present to the linux operating system
+Once the drivers are loaded the NFP network device interfaces for each port should be present in the linux operating system
 ```
 # ip a | grep -i "nfp"
 >> nfp_p0:
 >> nfp_p1:
 ```
-_If NFP network interfaces are not visible, ensure the NFP network driver module is loaded; ``lsmod | grep nfp``.
+If NFP network interfaces are not visible, ensure the NFP network driver module is loaded; ``lsmod | grep nfp``.
 ## Setup and configure the SmartNIC
 
-Flash the card with the appropriate board-support-package or BSP. The tools to perform this step would have been installed in the previous step(s)
+Flash the card with the appropriate board-support-package (BSP). The tools to perform this step would have been installed in the previous step(s)
 ```
 # /opt/netronome/bin/nfp-flash -w /opt/netronome/flash/flash-nic.bin
 # /opt/netronome/bin/nfp-one
@@ -78,13 +78,13 @@ Remove and rebuild the DKMS vrouter module
 # dkms remove vrouter/3.2.4.0 --all
 # dkms build vrouter/3.2.4.0
 # dkms install vrouter/3.2.4.0
+# depmod -a
 ```
 
 Then reload contrail vrouter services
 ```
 # service contrail-vrouter-agent stop
 # rmmod vrouter
-# depmod -a
 # modprobe vrouter
 # ifup vhost0
 # service contrail-vrouter-agent start
@@ -152,31 +152,15 @@ iface vhost0 inet static
 	pre-up /opt/contrail/bin/if-vhost0
 ```
 ### Install Virtio-Forwarder
-Virtio-forwarder is a DPDK user-space app and as such, requires DPDK to be installed on the respective compute nodes:
-```
-First install pre-reqs:
-# apt-get -y install gcc libnuma-dev make
-
-Download and extract DPDK resources:
-# cd /usr/src/
-# wget http://fast.dpdk.org/rel/dpdk-17.11.tar.xz
-# tar xf dpdk-17.11.tar.xz
-# export DPDK_DIR=/usr/src/dpdk-17.11
-# cd $DPDK_DIR
-```
-Then configure and install DPDK, here DPDK-17.11 is used:
-```
-# export DPDK_TARGET=x86_64-native-linuxapp-gcc
-# export DPDK_BUILD=$DPDK_DIR/$DPDK_TARGET
-# make install T=$DPDK_TARGET DESTDIR=install
-```
-Finally, install virtio-forwarder to create and provide agnostic express-virtio network interfaces for created VMs:
+Virtio-forwarder is a DPDK user-space app and as such, requires DPDK to be installed on the respective compute nodes. Installing virtio-forwarder using the package manager will result in DPDK being installed as well. Add the Netronome repository to your package manager and install virtio-forwarder to create and provide agnostic express-virtio network interfaces for created VMs:
 ```
 # add-apt-repository ppa:netronome/virtio-forwarder
 # apt-get update
 # apt-get install virtio-forwarder
 ```
-Note that virtio-Forwarder requires configuration of either 1G or 2M hugepages. For more instructions on the operation of the virtio-forwarder user-space app, see the [official user guide](https://help.netronome.com/support/solutions/articles/36000049975-basic-firmware-user-guide#using-virtio-forwarder).
+Note that virtio-Forwarder requires configuration of 2M hugepages with a minimum of 1375 hugepages. For more instructions on the operation of the virtio-forwarder user-space app, see the [official user guide](https://help.netronome.com/support/solutions/articles/36000049975-basic-firmware-user-guide#using-virtio-forwarder).
+
+Configurations for virtio-forwarder can be set in ``/etc/default/virtio-forwarder``, more details on such configurations and CPU pinnings can be found on the (virtio-forwarder documentation page)[https://virtio-forwarder.readthedocs.io/en/latest/README.html#daemon-configuration].
 ## Starting VMs with Virtio-Forwarder
 ### Bind VFs to VFIO-PCI driver
 All SRIOV virtual-function interfaces to be used by the virtio-forwarder must first be bound to the ``vfio-pci`` driver. First load the driver:
@@ -192,13 +176,13 @@ Rebind
 # echo vfio-pci > /sys/bus/pci/devices/${INTERFACE_PCI}/driver_override  
 # echo vfio-pci > /sys/bus/pci/drivers/vfio-pci/bind
 ```
-### Start Virtio-Forwarder in Server Mode
-Virtio-forwarder should be run in server mode in the context of Contrail vRouter. Ensure virtio-forwarder is configured to run in server mode which allows the app to dynamically create host-sockets for the VMs to connect to:
+### Start Virtio-Forwarder in Client Mode
+Virtio-forwarder should be run in client mode in the context of Contrail vRouter. This lets created VMs make requests to control sockets from the virtio-forwarder application. Ensure virtio-forwarder is configured to run in cleint mode which allows the app to dynamically create host-sockets for the VMs to connect to:
 ```
 # vi /etc/default/virtioforwarder
 ...
 >>> # Non-blank enables vhostuser client mode (default: server mode)
-VIRTIOFWD_VHOST_CLIENT=
+VIRTIOFWD_VHOST_CLIENT=client
 ```
 The virtio-forwarder application service can be configured to start during boot time:
 ```
@@ -220,35 +204,40 @@ Then, dynamically map the PCI address of each VF to virtio-forwarder as follows:
 ```
 Where ``<vf_pci_addr>`` is the PCI address for the SRIOV VF to be added to the virtio-forwarder relay. The ``<relay_no>`` is the relay which the VF is to be plugged into, if the relay does not exist then virtio-forwarder will dynamically create one and a corresponding socket for that relay which a VM will interface with.  Each SRIOV VF added to virtio-forwarder will require it's own unique relay number.
 
+_Note: the above commands hook into the patched vrouter_port_control script._
+
 Check the interface has been correctly added to virtio-forwarder by running:
 ```
 # /usr/lib/virtio-forwarder/virtioforwarder_stats.py --include-inactive | grep DPDK_ADDED
->> relay_1.vf_to_vm.internal_state=DPDK_ADDED
+>> relay_<relay_no>.vf_to_vm.internal_state=DPDK_ADDED
 ```
 And lastly, remove an unwanted VF from a relay with the following command:
 ```
-# /usr/lib/virtio-forwarder/virtioforwarder_port_control.py remove --virtio-id 1 --pci-addr 02:08.0
+# /usr/lib/virtio-forwarder/virtioforwarder_port_control.py remove --virtio-id <relay_no> --pci-addr <vf_pci_addr>
 >> status: OK
 ```
+When using virtio-forwarder in client mode you may need to manually create a socket using the following command:
+```
+virtioforwarder_port_control.py add_sock \
+--vhost-path=</path/to/vhostuser.sock> --pci-addr=<PCI_ADDR> 
+```
+The same socket path should be specified when creating a new VM.
 ### Configuring a VM with XVIO Interfaces
-To create a VM with express-virtio interfaces (XVIO), make sure the VM has backing memory enabled, 1G or 2M is sufficient:
+To create a VM with express-virtio interfaces (XVIO), make sure the VM has backing memory enabled, 2M is sufficient:
 ```
 <memoryBacking>
 <hugepages>
-    <page size='1048576' unit='KiB' nodeset='0'/>
+    <page size='2048' unit='KiB' nodeset='0'/>
 </hugepages>
 </memoryBacking>
 ```
-Then attach a vhost-user network interface to the VM with a source specifying the appropriate socket from the intended relay:
+Then attach a vhost-user network interface to the VM with the specified ``mode=client`` and a source specifying the appropriate socket for the intended relay:
 ```
-<devices>
 <interface type='vhostuser'>
-    <mac address='1e:a3:32:f8:3e:83'/>
-    <source type='unix' path='/tmp/virtio-forwarder/virtio-forwarder<relay_no>.sock' mode='client'/>
-    <model type='virtio'/>
-    <alias name='net1'/>
-    <address type='pci' domain='0x0000' bus='0x00' slot='0x06' function='0x0'/>
+  <mac address='52:54:00:bf:e3:ae'/>
+  <source type='unix' path='/tmp/virtio-forwarder<relay_no>.sock' mode='client'/>
+  <model type='virtio'/>
+  <address type='pci' domain='0x0000' bus='0x00' slot='0x06' function='0x0'/>
 </interface>
-</devices>
 ```
 Log outputs for virtio-forwarder are sent to ``/var/log/syslog`` for debugging. The official (virtio-forwarder documentation)[https://virtio-forwarder.readthedocs.io/en/latest/] provides thorough details on the topic.
