@@ -237,7 +237,10 @@ Then attach a vhost-user network interface to the VM with the specified ``mode=c
   <mac address='52:54:00:bf:e3:ae'/>
   <source type='unix' path='/tmp/virtio-forwarder<relay_no>.sock' mode='client'/>
   <model type='virtio'/>
+  <driver queues='<queues>'/>
   <address type='pci' domain='0x0000' bus='0x00' slot='0x06' function='0x0'/>
 </interface>
 ```
+Where ```<queues>``` is the number of specified queues the network interface can have. This must be less than or equal to the number of vCPUs allocated to that VM.
+
 Log outputs for virtio-forwarder are sent to ``/var/log/syslog`` for debugging. The official (virtio-forwarder documentation)[https://virtio-forwarder.readthedocs.io/en/latest/] provides thorough details on the topic.
