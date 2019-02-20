@@ -1,4 +1,4 @@
-The following instructions can be used to accelerate a vanilla vRouter 3.2 compute node once it has been added to an un-accelerated cluster. It is assumed that all the Contrail installation packages have already been supplied by Juniper Networks and are present on the compute nodes which are to be accelerated.
+The following instructions can be used to accelerate a vanilla vRouter 3.2 compute node once it has been added to an un-accelerated cluster. It is assumed that all the Contrail installation packages have already been supplied by Juniper Networks and are present on the compute nodes which are to be accelerated. This installation process is designed for systems running Ubuntu 16.04 with Kernel 4.14.67, compatible with Contrail R3.2.4.0.
 ## Install depends
 ```
 # apt-get install -y build-essential dkms libjansson4 libftdi1 python
