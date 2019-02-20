@@ -1,25 +1,36 @@
 The following instructions can be used to accelerate a vanilla vRouter 3.2 compute node once it has been added to an un-accelerated cluster. It is assumed that all the Contrail installation packages have already been supplied by Juniper Networks and are present on the compute nodes which are to be accelerated.
-
+## Install depends
+```
+# apt-get install -y build-essential dkms libjansson4 libftdi1 python
+```
 ## Install SmartNIC drivers
 During the orchestration process, manually install Netronome's NFP SmartNIC host drivers and ensure the firmware flashed to the NFP is the correct version. First, ensure SR-IOV is supported and enabled in the kernel:
 ```
+# cat /proc/cmdline
+>> BOOT_IMAGE= ... intel_iommu=on iommu=pt intremap=on ...
 #  vi /etc/default/grub
 >> GRUB_CMDLINE_LINUX="intel_iommu=on iommu=pt intremap=on default_hugepagesz=2M hugepagesz=2M hugepages=8196"
 
 # update-grub; update-grub2
 # reboot
 ```
-_Note that SRIOV must also be enabled in the system bios._
+_Note that SRIOV must also be enabled in the system bios. See your motherboard manufacturer's user guide for more details..._
 
-Next, extract and install the basic Netronome Agilio CoreNIC drivers onto the compute node:
+Next, extract and install the basic Netronome Agilio CoreNIC drivers onto the compute node.
+_All netronome vRouter software packages are distributed in the ns-agilio-vrouter-release_3.2.4.0-***.tgz_
 ```
-All netronome vRouter software packages are distributed in the following archive:
-# tar -xvf ns-agilio-vrouter-release_3.1.0.0-***.tgz
-# cd ./ns-agilio-vrouter-release_3.1.0.0-***/
+# tar -xvf ns-agilio-vrouter-release_3.2.4.0-***.tgz
+# cd ./ns-agilio-vrouter-release_3.2.4.0-***/
 
-# dpkg -i nfp-bsp-6000-b0-2017.02*
-# apt-get install -f 
-# dpkg -i ns-agilio-core-nic_0.5-204_all.deb
+First, install the Board-Support-Package tools
+# dpkg -i nfp-bsp-6000-b0*
+
+Then install the Out-Of-Tree Driver
+# dpkg -i agilio-nfp-driver-dkms*
+
+Finally install basic NIC firmware and apply naming rules
+# dpkg -i agilio-nic-firmware*
+# ./udev-rules.sh
 # ldconfig
 ```
 
@@ -34,6 +45,8 @@ If NFP network interfaces are not visible, ensure the NFP network driver module 
 
 Flash the card with the appropriate board-support-package (BSP). The tools to perform this step would have been installed in the previous step(s)
 ```
+# rmmod nfp
+# modprobe nfp nfp_pf_netdev=0 nfp_dev_cpp=1
 # /opt/netronome/bin/nfp-flash -w /opt/netronome/flash/flash-nic.bin
 # /opt/netronome/bin/nfp-one
 # reboot
@@ -41,8 +54,12 @@ Flash the card with the appropriate board-support-package (BSP). The tools to pe
 
 Make sure that all of the above steps are completed, both the nfp-flash and nfp-one commands MUST be executed, thereafter the node must be power cycled for the flashing procedure to be completed.
 
+**_The following media settings are only applicable to 2x25G Agilio SmartNICs_**
+
 For connectivity to be established, media settings may need to be configured on the NFP network interface; see [Agilio Basic Firmware Guide for more information](https://help.netronome.com/support/solutions/articles/36000049975-basic-firmware-user-guide). Media/autonegotiation and FEC settings for an NFP interface can be changed as follows:
 ```
+# rmmod nfp
+# modprobe nfp nfp_pf_netdev=0 nfp_dev_cpp=1
 # nfp-media --set-aneg=phy0=S --set-fec=phy0=A
 # nfp-media --set-aneg=phy1=S --set-fec=phy1=A
 # reboot
@@ -92,8 +109,7 @@ Then reload contrail vrouter services
 
 Then install the agilio vrouter kernel module, the package is provided through Netronome's support website.
 ```
-# dpkg -i /<path>/ns-agilio-vrouter_3.1.0.0-500_amd64.deb
-
+# dpkg -i /ns-agilio-vrouter-release_3.2.4.0-500/ns-agilio-vrouter*
 ```
 
 Finally, patch the startup script ```/opt/netronome/bin/ns-vrouter-ctl``` which controls and manages the accelerated vRouter data path:
